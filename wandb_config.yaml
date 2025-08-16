@@ -1,0 +1,244 @@
+# Weights & Biases Configuration for Liouville Prediction
+#
+# This file contains example configurations for W&B experiments and hyperparameter sweeps
+
+# Basic Usage:
+# 1. Install wandb: pip install wandb
+# 2. Login: wandb login
+# 3. Run with wandb: python train.py --use-wandb
+# 4. View results at: https://wandb.ai/YOUR_USERNAME/liouville-prediction
+
+# ==========================================
+# SINGLE RUN CONFIGURATION
+# ==========================================
+single_run:
+  project: liouville-prediction
+  entity: null # Set to your username or team
+  tags:
+    - unet
+    - liouville
+    - ulam-spiral
+  notes: "Baseline U-Net model for Liouville function prediction"
+
+# ==========================================
+# HYPERPARAMETER SWEEP CONFIGURATION
+# ==========================================
+# Save this section to sweep.yaml and run:
+# wandb sweep sweep.yaml
+# wandb agent YOUR_SWEEP_ID
+
+program: train.py
+method: bayes # or 'grid', 'random'
+metric:
+  name: val/difference/acc_liouville
+  goal: maximize
+
+parameters:
+  # Model architecture
+  base_channels:
+    values: [48, 64, 80]
+
+  # Training hyperparameters
+  batch_size:
+    values: [2, 4, 8]
+
+  lr_stage1:
+    distribution: log_uniform_values
+    min: 1e-4
+    max: 5e-4
+
+  lr_stage2:
+    distribution: log_uniform_values
+    min: 1e-5
+    max: 1e-4
+
+  epochs_stage1:
+    values: [15, 20, 25]
+
+  epochs_stage2:
+    values: [30, 40, 50]
+
+  # Add fixed arguments
+  use_wandb:
+    value: true
+
+# ==========================================
+# ADVANCED SWEEP WITH EARLY STOPPING
+# ==========================================
+advanced_sweep:
+  program: train.py
+  method: bayes
+  metric:
+    name: test/final_liouville_acc
+    goal: maximize
+
+  early_terminate:
+    type: hyperband
+    min_iter: 10
+    eta: 3
+    s: 2
+
+  parameters:
+    # Architecture exploration
+    model_type:
+      values: ["unet"] # Add 'vit' when implemented
+
+    base_channels:
+      values: [32, 48, 64, 80, 96]
+
+    # Loss function tuning
+    focal_gamma:
+      distribution: uniform
+      min: 1.5
+      max: 3.0
+
+    confidence_weight:
+      distribution: log_uniform_values
+      min: 0.01
+      max: 0.5
+
+    # Optimizer settings
+    weight_decay:
+      distribution: log_uniform_values
+      min: 0.01
+      max: 0.1
+
+    # Learning rate schedules
+    lr_stage1:
+      distribution: log_uniform_values
+      min: 5e-5
+      max: 5e-4
+
+    lr_stage2:
+      distribution: log_uniform_values
+      min: 1e-5
+      max: 1e-4
+
+    # Training duration
+    epochs_stage1:
+      values: [10, 15, 20, 25, 30]
+
+    epochs_stage2:
+      values: [20, 30, 40, 50, 60]
+
+    # Data configuration
+    batch_size:
+      values: [1, 2, 4, 8]
+
+    # Masking strategy weights
+    mask_small_rect:
+      distribution: uniform
+      min: 0.2
+      max: 0.5
+
+    mask_strip:
+      distribution: uniform
+      min: 0.1
+      max: 0.4
+
+    # Fixed parameters
+    use_wandb:
+      value: true
+
+    device:
+      value: cuda
+
+# ==========================================
+# CUSTOM METRICS TO TRACK
+# ==========================================
+custom_metrics:
+  # Training metrics
+  - train/factor/loss
+  - train/difference/loss
+  - train/confidence/loss
+  - train/learning_rate
+
+  # Validation metrics
+  - val/factor/acc_factor
+  - val/difference/acc_difference
+  - val/difference/acc_liouville
+
+  # Test metrics
+  - test/final_loss
+  - test/final_liouville_acc
+  - test/confidence_threshold_optimal
+
+  # System metrics
+  - system/gpu_memory_allocated
+  - system/gpu_utilization
+  - system/epoch_time
+
+  # Model metrics
+  - model/gradient_norm
+  - model/weight_norm
+  - model/dead_neurons
+
+# ==========================================
+# ALERTS CONFIGURATION
+# ==========================================
+alerts:
+  - name: "Training Success"
+    condition: "test/final_liouville_acc > 0.506"
+
+  - name: "Training Stalled"
+    condition: "val/difference/loss not improving for 10 epochs"
+
+  - name: "GPU Memory High"
+    condition: "system/gpu_memory_allocated > 90%"
+
+# ==========================================
+# ARTIFACT CONFIGURATION
+# ==========================================
+artifacts:
+  model:
+    type: model
+    name: liouville-unet
+    metadata:
+      framework: pytorch
+      architecture: unet_with_3_heads
+
+  dataset:
+    type: dataset
+    name: ulam-spiral-1025
+    metadata:
+      spiral_size: 1025
+      prime_bound: 29
+
+  predictions:
+    type: predictions
+    name: test-predictions
+    metadata:
+      test_ring: [0.85, 1.0]
+# ==========================================
+# USAGE EXAMPLES
+# ==========================================
+
+# 1. Basic training with W&B:
+#    python train.py --use-wandb
+
+# 2. Custom project name:
+#    python train.py --use-wandb --wandb-project my-liouville-exp
+
+# 3. Run hyperparameter sweep:
+#    wandb sweep wandb_config.yaml
+#    wandb agent USERNAME/liouville-prediction/SWEEP_ID
+
+# 4. Resume from W&B checkpoint:
+#    python train.py --use-wandb --checkpoint wandb://USERNAME/project/run_id
+
+# 5. Compare multiple runs:
+#    Visit: https://wandb.ai/USERNAME/liouville-prediction
+#    Use the comparison tool to analyze different configurations
+
+# ==========================================
+# VISUALIZATION IN W&B
+# ==========================================
+# The integration logs:
+# - Loss curves for all three heads
+# - Accuracy metrics over time
+# - Sample predictions as images
+# - Model architecture
+# - Gradient flow
+# - Hardware utilization
+# - Hyperparameter importance (in sweeps)
+# - Custom alerts for milestones
